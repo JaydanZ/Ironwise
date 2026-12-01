@@ -23,7 +23,13 @@ const chartConfig = {
 
 type ChartInstance = ReturnType<typeof echarts.init>
 
-export const ExerciseTrendChart = ({ trend }: { trend: ExerciseTrend }) => {
+export const ExerciseTrendChart = ({
+  trend,
+  periodLabel = 'sessions in the past year'
+}: {
+  trend: ExerciseTrend
+  periodLabel?: string
+}) => {
   const ref = useRef<HTMLDivElement>(null)
   const chartRef = useRef<ChartInstance | null>(null)
   const plotRef = useRef<HTMLDivElement>(null)
@@ -117,7 +123,7 @@ export const ExerciseTrendChart = ({ trend }: { trend: ExerciseTrend }) => {
         tabIndex={0}
         aria-label={`${trend.exercise} estimated one-rep max across ${
           points.length
-        } sessions in the past year, from ${formatWeight(
+        } ${periodLabel}, from ${formatWeight(
           points[0].value
         )} to ${formatWeight(
           points[last].value
