@@ -34,9 +34,9 @@ def _fan_out(message: ReportMessage) -> None:
     offset = 0
     while True:
         user_ids = reports_db.list_users_with_active_program(offset, FAN_OUT_PAGE_SIZE)
-        reportQueue.send_user_reports(user_ids, week_start)
-        if len(user_ids) < FAN_OUT_PAGE_SIZE:
+        if not user_ids:
             break
+        reportQueue.send_user_reports(user_ids, week_start)
         offset += FAN_OUT_PAGE_SIZE
     reportQueue.ack(message)
 

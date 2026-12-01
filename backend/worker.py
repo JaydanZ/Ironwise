@@ -62,6 +62,9 @@ def main() -> None:
     signal.signal(signal.SIGTERM, _request_stop)
     signal.signal(signal.SIGINT, _request_stop)
 
+    # Both loops would otherwise build the cached boto3 client at the same moment, which can race
+    programQueue._client()
+
     # Its own thread, so a fan-out of many users never delays a program someone is waiting on
     reports = threading.Thread(target=run_loop, args=("Weekly report", process_next_report), daemon=True)
     reports.start()
