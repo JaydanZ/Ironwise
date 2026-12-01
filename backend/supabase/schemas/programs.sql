@@ -67,6 +67,22 @@ CREATE TABLE IF NOT EXISTS "public"."workout_streaks" (
     "updated_at" timestamp with time zone DEFAULT "now"()
 );
 
+CREATE TABLE IF NOT EXISTS "public"."weekly_reports" (
+    "id" uuid DEFAULT gen_random_uuid() NOT NULL,
+    "user_id" uuid NOT NULL,
+    "program_id" uuid,
+    "week_start" date NOT NULL,
+    "week_end" date NOT NULL,
+    "metrics" jsonb NOT NULL,
+    "insights" jsonb,
+    "source" text NOT NULL,
+    "model" text,
+    "input_tokens" integer,
+    "output_tokens" integer,
+    "created_at" timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT "weekly_reports_source_check" CHECK (("source" = ANY (ARRAY['ai'::text, 'template'::text, 'fallback'::text])))
+);
+
 ALTER TABLE ONLY "public"."completed_workouts"
     ADD CONSTRAINT "completed_workouts_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."completed_workouts"
@@ -91,6 +107,10 @@ ALTER TABLE ONLY "public"."workout_programs"
     ADD CONSTRAINT "workout_programs_pkey" PRIMARY KEY ("id");
 ALTER TABLE ONLY "public"."workout_streaks"
     ADD CONSTRAINT "workout_streaks_pkey" PRIMARY KEY ("user_id");
+ALTER TABLE ONLY "public"."weekly_reports"
+    ADD CONSTRAINT "weekly_reports_pkey" PRIMARY KEY ("id");
+ALTER TABLE ONLY "public"."weekly_reports"
+    ADD CONSTRAINT "weekly_reports_user_id_week_start_key" UNIQUE ("user_id", "week_start");
 
 
 ALTER TABLE "public"."completed_workouts" OWNER TO "postgres";
@@ -100,6 +120,7 @@ ALTER TABLE "public"."program_days" OWNER TO "postgres";
 ALTER TABLE "public"."program_exercises" OWNER TO "postgres";
 ALTER TABLE "public"."workout_programs" OWNER TO "postgres";
 ALTER TABLE "public"."workout_streaks" OWNER TO "postgres";
+ALTER TABLE "public"."weekly_reports" OWNER TO "postgres";
 
 
 CREATE INDEX "idx_completed_workouts_user_date" ON "public"."completed_workouts" USING "btree" ("user_id", "completed_at");
@@ -109,6 +130,7 @@ CREATE INDEX "idx_personal_records_user" ON "public"."personal_records" USING "b
 CREATE INDEX "idx_program_days_program" ON "public"."program_days" USING "btree" ("program_id");
 CREATE INDEX "idx_program_exercises_day" ON "public"."program_exercises" USING "btree" ("program_day_id");
 CREATE INDEX "idx_users_active_program" ON "public"."users" USING "btree" ("active_program");
+CREATE INDEX "idx_weekly_reports_user_week_end" ON "public"."weekly_reports" USING btree ("user_id", "week_end" DESC);
 CREATE INDEX "idx_workout_programs_name" ON "public"."workout_programs" USING "btree" ("program_name");
 CREATE INDEX "idx_workout_programs_user" ON "public"."workout_programs" USING "btree" ("user_id");
 
@@ -133,6 +155,10 @@ ALTER TABLE ONLY "public"."workout_programs"
     ADD CONSTRAINT "workout_programs_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE CASCADE;
 ALTER TABLE ONLY "public"."workout_streaks"
     ADD CONSTRAINT "workout_streaks_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."weekly_reports"
+    ADD CONSTRAINT "weekly_reports_user_id_fkey" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE CASCADE;
+ALTER TABLE ONLY "public"."weekly_reports"
+    ADD CONSTRAINT "weekly_reports_program_id_fkey" FOREIGN KEY ("program_id") REFERENCES "public"."workout_programs"("id") ON DELETE SET NULL;
 
 
 CREATE POLICY "Users can manage their own completed workouts" ON "public"."completed_workouts" USING (("auth"."uid"() = "user_id"));
@@ -149,6 +175,7 @@ CREATE POLICY "Users can manage their own program exercises" ON "public"."progra
   WHERE (("program_days"."id" = "program_exercises"."program_day_id") AND ("workout_programs"."user_id" = "auth"."uid"())))));
 CREATE POLICY "Users can manage their own workout programs" ON "public"."workout_programs" USING (("auth"."uid"() = "user_id"));
 CREATE POLICY "Users can manage their own workout streaks" ON "public"."workout_streaks" USING (("auth"."uid"() = "user_id"));
+CREATE POLICY "Users can read their own weekly reports" ON "public"."weekly_reports" FOR SELECT USING (("auth"."uid"() = "user_id"));
 
 
 ALTER TABLE "public"."completed_workouts" ENABLE ROW LEVEL SECURITY;
@@ -159,6 +186,7 @@ ALTER TABLE "public"."program_exercises" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."users" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."workout_programs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."workout_streaks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."weekly_reports" ENABLE ROW LEVEL SECURITY;
 
 
 GRANT ALL ON TABLE "public"."completed_workouts" TO "anon";
@@ -188,3 +216,7 @@ GRANT ALL ON TABLE "public"."workout_programs" TO "service_role";
 GRANT ALL ON TABLE "public"."workout_streaks" TO "anon";
 GRANT ALL ON TABLE "public"."workout_streaks" TO "authenticated";
 GRANT ALL ON TABLE "public"."workout_streaks" TO "service_role";
+
+GRANT ALL ON TABLE "public"."weekly_reports" TO "anon";
+GRANT ALL ON TABLE "public"."weekly_reports" TO "authenticated";
+GRANT ALL ON TABLE "public"."weekly_reports" TO "service_role";
