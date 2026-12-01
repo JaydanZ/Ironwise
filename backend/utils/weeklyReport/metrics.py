@@ -12,6 +12,13 @@ LB_PER_KG = 2.20462
 HELD_BAND = 0.025
 RECORD_EPSILON_KG = 0.05
 MAX_TRENDS = 8
+SUSTAINED_LOAD_WEEKS = 4
+STRENGTH_DROP_RATIO = 0.05
+STRENGTH_DROP_MIN_EXERCISES = 2
+STRENGTH_DROP_MIN_ATTENDANCE = 0.75
+PLATEAU_RECENT_WEEKS = 3
+PLATEAU_MIN_EXERCISES = 3
+PLATEAU_MIN_SHARE = 0.6
 
 
 @dataclass(frozen=True)
@@ -326,6 +333,56 @@ def exercise_trends(sessions, logs, names, units, weeks) -> list[dict[str, Any]]
     ]
 
 
+def _sustained_load(attendance_summary, volume_summary) -> bool:
+    recent = attendance_summary["baseline"][-(SUSTAINED_LOAD_WEEKS - 1):] + [attendance_summary]
+    full_weeks = len(recent) == SUSTAINED_LOAD_WEEKS and all(
+        week["planned"] > 0 and week["completed"] >= week["planned"] for week in recent
+    )
+    return (
+        full_weeks
+        and volume_summary["baseline_average"] > 0
+        and volume_summary["this_week"] >= volume_summary["baseline_average"]
+    )
+
+
+def _strength_drop(attendance_summary, progress_entries) -> bool:
+    if attendance_summary["planned"] == 0:
+        return False
+    if attendance_summary["completed"] / attendance_summary["planned"] < STRENGTH_DROP_MIN_ATTENDANCE:
+        return False
+    dropped = [
+        entry for entry in progress_entries
+        if entry["measure"] == "e1rm"
+        and entry["baseline_best"]
+        and entry["best"] <= entry["baseline_best"] * (1 - STRENGTH_DROP_RATIO)
+    ]
+    return len(dropped) >= STRENGTH_DROP_MIN_EXERCISES
+
+
+def _plateau(trends, weeks) -> bool:
+    index_of = {start.isoformat(): index for index, (start, _) in enumerate(weeks)}
+    first_recent = len(weeks) - PLATEAU_RECENT_WEEKS
+    eligible = stalled = 0
+    for trend in trends:
+        early = [p["value"] for p in trend["points"] if index_of[p["date"]] < first_recent]
+        recent = [p["value"] for p in trend["points"] if index_of[p["date"]] >= first_recent]
+        if not early or not recent:
+            continue
+        eligible += 1
+        stalled += max(recent) <= max(early)
+    return eligible >= PLATEAU_MIN_EXERCISES and stalled / eligible >= PLATEAU_MIN_SHARE
+
+
+def rest_signal(attendance_summary, volume_summary, progress_entries, trends, weeks) -> dict[str, Any]:
+    checks = [
+        ("sustained_load", _sustained_load(attendance_summary, volume_summary)),
+        ("strength_drop", _strength_drop(attendance_summary, progress_entries)),
+        ("plateau", _plateau(trends, weeks)),
+    ]
+    reasons = [name for name, fired in checks if fired]
+    return {"suggested": bool(reasons), "reasons": reasons}
+
+
 def build_metrics(
     *,
     session_rows: list[dict[str, Any]],
@@ -340,16 +397,21 @@ def build_metrics(
     plan = plan_by_weekday(structure)
     logs, names = weekly_logs(sessions, weeks)
     units = preferred_units(sessions)
+    attendance_summary = attendance(sessions, plan, weeks)
+    volume_summary = volume(logs, overall_unit(sessions), this_week)
+    progress_entries = progress(logs, names, units, this_week)
+    trends = exercise_trends(sessions, logs, names, units, weeks)
 
     return {
         "week_start": weeks[-1][0].isoformat(),
         "week_end": weeks[-1][1].isoformat(),
         "has_sessions": any(week_of(session.day, weeks) == this_week for session in sessions),
-        "attendance": attendance(sessions, plan, weeks),
+        "attendance": attendance_summary,
         "exercise_completion": exercise_completion(sessions, plan, weeks),
-        "progress": progress(logs, names, units, this_week),
-        "volume": volume(logs, overall_unit(sessions), this_week),
+        "progress": progress_entries,
+        "volume": volume_summary,
         "new_prs": new_prs(logs, names, units, this_week, prior_bests_kg(lift_history, week_start)),
         "streak": streak,
-        "exercise_trends": exercise_trends(sessions, logs, names, units, weeks),
+        "exercise_trends": trends,
+        "rest": rest_signal(attendance_summary, volume_summary, progress_entries, trends, weeks),
     }

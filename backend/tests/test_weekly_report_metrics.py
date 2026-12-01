@@ -147,3 +147,55 @@ def test_exercise_trends_are_capped_at_eight_and_a_single_week_has_one_point():
         "value": pytest.approx(58.3, abs=0.1),
         "set": {"weight": 50.0, "unit": "kg", "reps": 5, "e1rm": pytest.approx(58.3, abs=0.1)},
     }]
+
+
+## Rest signal
+
+SQUAT_MONDAYS = [
+    {"day": "Monday", "focus": "Legs", "exercises": [{"name": "Back Squat", "sets": 1, "reps": 5}]},
+]
+BASELINE_MONDAYS = ["2026-10-26", "2026-11-02", "2026-11-09", "2026-11-16"]
+
+
+def test_sustained_load_fires_after_four_full_weeks_at_baseline_volume():
+    rows = [row(day, lift("Back Squat", 5, 100)) for day in BASELINE_MONDAYS + ["2026-11-23"]]
+
+    assert metrics(rows, structure=SQUAT_MONDAYS)["rest"] == {"suggested": True, "reasons": ["sustained_load"]}
+
+
+def test_sustained_load_needs_every_one_of_the_last_four_weeks():
+    rows = [row(day, lift("Back Squat", 5, 100)) for day in ["2026-10-26", "2026-11-02", "2026-11-16", "2026-11-23"]]
+
+    assert metrics(rows, structure=SQUAT_MONDAYS)["rest"] == {"suggested": False, "reasons": []}
+
+
+def test_attendance_rules_are_skipped_without_planned_days():
+    rows = [row(day, lift("Back Squat", 5, 100)) for day in BASELINE_MONDAYS + ["2026-11-23"]]
+
+    assert metrics(rows, structure=[])["rest"]["reasons"] == []
+
+
+@pytest.mark.parametrize("this_week, fires", [(95, True), (96, False)])
+def test_strength_drop_fires_at_five_percent_on_two_lifts(this_week, fires):
+    structure = [{"day": "Monday", "focus": "Full", "exercises": [
+        {"name": "Back Squat", "sets": 1, "reps": 1}, {"name": "Bench Press", "sets": 1, "reps": 1},
+    ]}]
+    rows = [
+        row("2026-11-16", lift("Back Squat", 1, 100), lift("Bench Press", 1, 100)),
+        row("2026-11-23", lift("Back Squat", 1, this_week), lift("Bench Press", 1, this_week)),
+    ]
+
+    assert ("strength_drop" in metrics(rows, structure=structure)["rest"]["reasons"]) is fires
+
+
+@pytest.mark.parametrize("stalled, fires", [(3, True), (2, False)])
+def test_plateau_fires_when_sixty_percent_of_lifts_stall(stalled, fires):
+    names = ["A", "B", "C", "D", "E"]
+    late = [lift(name, 1, 100 if index < stalled else 105) for index, name in enumerate(names)]
+    rows = [
+        row("2026-10-26", *[lift(name, 1, 100) for name in names]),
+        row("2026-11-09", *[lift(name, 1, 100) for name in names]),
+        row("2026-11-23", *late),
+    ]
+
+    assert ("plateau" in metrics(rows, structure=[])["rest"]["reasons"]) is fires
