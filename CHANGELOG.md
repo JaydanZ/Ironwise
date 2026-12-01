@@ -2,6 +2,25 @@
 
 Features added to, changed in, or removed from Ironwise, newest first.
 
+## 2026-12-01
+
+**Added**: Weekly reports
+
+- **What**: Every Friday, each user with an active program gets a report on the past Friday-to-Thursday week: sessions done against the plan, missed days, skipped exercises, lifts that improved or dropped, new records, volume against the previous four weeks, and coaching notes written as an experienced trainer, including a lighter-week suggestion when the numbers call for one. Home shows a card when the report is ready, and the card opens the full report.
+- **What changed**:
+  - A new `weekly_reports` table (migration `20261201120000_add_weekly_reports.sql`).
+  - `GET /api/v1/reports/latest`.
+  - A test-only `POST /api/v1/reports/generate`, enabled by the new `REPORTS_MANUAL_TRIGGER` setting.
+  - A `weekly-reports` SQS queue with its dead-letter queue, and an EventBridge Scheduler schedule in `infra/terraform/scheduler.tf`.
+  - The worker now runs a second loop for report jobs (`utils/weeklyReport/`).
+  - A new required `WEEKLY_REPORTS_QUEUE_URL` setting for the API and the worker.
+  - On the frontend, a new `/weeklyReport` route, `WeeklyReportCard` on Home, and an optional `periodLabel` prop on `ExerciseTrendChart`.
+- **What it affects**:
+  - Home shows the report card above the week strip for users with an active program.
+  - The worker now also needs the new queue setting and IAM permissions, or it won't start.
+  - The Your Progress chart on Home is unchanged.
+  - Each AI report costs one `gpt-5-nano` call. A week with nothing logged makes no call.
+
 ## 2026-11-16
 
 **Added**: Exercise illustrations in the mobile workout session

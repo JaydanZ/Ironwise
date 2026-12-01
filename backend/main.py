@@ -1,7 +1,7 @@
 from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings, API_V1_PREFIX
-from .routes import auth_router, programs_router, workouts_router, users_router
+from .routes import auth_router, programs_router, workouts_router, users_router, reports_router
 from .middleware import TokenAuthMiddleware
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -37,6 +37,7 @@ api_v1_router.include_router(auth_router)
 api_v1_router.include_router(users_router)
 api_v1_router.include_router(programs_router)
 api_v1_router.include_router(workouts_router)
+api_v1_router.include_router(reports_router)
 
 app.include_router(api_v1_router)
 

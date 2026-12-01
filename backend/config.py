@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     EMAIL_FROM: str
     AWS_REGION: str
     PROGRAM_QUEUE_URL: str
+    WEEKLY_REPORTS_QUEUE_URL: str
+    REPORTS_MANUAL_TRIGGER: bool = False
     SQS_ENDPOINT_URL: str | None = None
     AWS_ACCESS_KEY_ID: SecretStr | None = None
     AWS_SECRET_ACCESS_KEY: SecretStr | None = None

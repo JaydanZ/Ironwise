@@ -44,6 +44,13 @@ Still in active development.
 - Streak that only counts scheduled days.
 - Searchable workout history.
 
+### Weekly reports
+
+- Every Friday, a report on your past week: sessions done against your plan, missed days, skipped exercises, lifts that improved or dropped, new records and volume against your 4-week average.
+- Coaching notes from an AI trainer persona, built from those numbers. The model never supplies a figure.
+- A lighter-week suggestion when four full weeks pile up, several lifts dip, or most lifts stall.
+- A home card when the report is ready, and a report page with a per-exercise strength chart.
+
 ### Accounts and security
 
 - JWT access tokens with Redis-backed refresh tokens, revoked on logout.
@@ -61,7 +68,7 @@ Still in active development.
 
 **Backend:** Python, FastAPI, Uvicorn, Pydantic, LangChain, OpenAI, Supabase (PostgreSQL), Redis, Amazon SQS (boto3), PyJWT, argon2-cffi, bcrypt, SlowAPI, Resend, HTTPX, pytest, fakeredis, moto
 
-**Infrastructure:** Docker Compose (with ElasticMQ as local SQS), Terraform (AWS), Amazon S3 (exercise illustrations), Nginx, GitHub Actions (Supabase migrations on `main`)
+**Infrastructure:** Docker Compose (with ElasticMQ as local SQS), Terraform (AWS), Amazon EventBridge Scheduler (weekly reports), Amazon S3 (exercise illustrations), Nginx, GitHub Actions (Supabase migrations on `main`)
 
 ## Credits
 

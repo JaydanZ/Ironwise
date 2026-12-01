@@ -21,3 +21,11 @@ output "exercise_art_bucket" {
 output "exercise_art_origin" {
   value = "https://${aws_s3_bucket.exercise_art.bucket_regional_domain_name}"
 }
+
+output "weekly_reports_queue_url" {
+  value = aws_sqs_queue.weekly_reports.url
+}
+
+output "weekly_reports_dlq_url" {
+  value = aws_sqs_queue.weekly_reports_dlq.url
+}

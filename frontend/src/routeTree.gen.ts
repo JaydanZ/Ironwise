@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as WorkoutRouteImport } from './routes/workout'
+import { Route as WeeklyReportRouteImport } from './routes/weeklyReport'
 import { Route as TrainingRouteImport } from './routes/training'
 import { Route as RegisterUserRouteImport } from './routes/registerUser'
 import { Route as ProfileRouteImport } from './routes/profile'
@@ -25,6 +26,11 @@ import { Route as EditProgramProgramIdRouteImport } from './routes/editProgram.$
 const WorkoutRoute = WorkoutRouteImport.update({
   id: '/workout',
   path: '/workout',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const WeeklyReportRoute = WeeklyReportRouteImport.update({
+  id: '/weeklyReport',
+  path: '/weeklyReport',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TrainingRoute = TrainingRouteImport.update({
@@ -94,6 +100,7 @@ export interface FileRoutesByFullPath {
   '/profile': typeof ProfileRoute
   '/registerUser': typeof RegisterUserRoute
   '/training': typeof TrainingRoute
+  '/weeklyReport': typeof WeeklyReportRoute
   '/workout': typeof WorkoutRoute
   '/editProgram/$programId': typeof EditProgramProgramIdRoute
 }
@@ -108,6 +115,7 @@ export interface FileRoutesByTo {
   '/profile': typeof ProfileRoute
   '/registerUser': typeof RegisterUserRoute
   '/training': typeof TrainingRoute
+  '/weeklyReport': typeof WeeklyReportRoute
   '/workout': typeof WorkoutRoute
   '/editProgram/$programId': typeof EditProgramProgramIdRoute
 }
@@ -123,6 +131,7 @@ export interface FileRoutesById {
   '/profile': typeof ProfileRoute
   '/registerUser': typeof RegisterUserRoute
   '/training': typeof TrainingRoute
+  '/weeklyReport': typeof WeeklyReportRoute
   '/workout': typeof WorkoutRoute
   '/editProgram/$programId': typeof EditProgramProgramIdRoute
 }
@@ -139,6 +148,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/registerUser'
     | '/training'
+    | '/weeklyReport'
     | '/workout'
     | '/editProgram/$programId'
   fileRoutesByTo: FileRoutesByTo
@@ -153,6 +163,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/registerUser'
     | '/training'
+    | '/weeklyReport'
     | '/workout'
     | '/editProgram/$programId'
   id:
@@ -167,6 +178,7 @@ export interface FileRouteTypes {
     | '/profile'
     | '/registerUser'
     | '/training'
+    | '/weeklyReport'
     | '/workout'
     | '/editProgram/$programId'
   fileRoutesById: FileRoutesById
@@ -182,6 +194,7 @@ export interface RootRouteChildren {
   ProfileRoute: typeof ProfileRoute
   RegisterUserRoute: typeof RegisterUserRoute
   TrainingRoute: typeof TrainingRoute
+  WeeklyReportRoute: typeof WeeklyReportRoute
   WorkoutRoute: typeof WorkoutRoute
   EditProgramProgramIdRoute: typeof EditProgramProgramIdRoute
 }
@@ -193,6 +206,13 @@ declare module '@tanstack/react-router' {
       path: '/workout'
       fullPath: '/workout'
       preLoaderRoute: typeof WorkoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/weeklyReport': {
+      id: '/weeklyReport'
+      path: '/weeklyReport'
+      fullPath: '/weeklyReport'
+      preLoaderRoute: typeof WeeklyReportRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/training': {
@@ -286,6 +306,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProfileRoute: ProfileRoute,
   RegisterUserRoute: RegisterUserRoute,
   TrainingRoute: TrainingRoute,
+  WeeklyReportRoute: WeeklyReportRoute,
   WorkoutRoute: WorkoutRoute,
   EditProgramProgramIdRoute: EditProgramProgramIdRoute,
 }
