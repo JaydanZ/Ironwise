@@ -3438,11 +3438,11 @@ git commit -m "Documented weekly reports"
 
 ---
 
-## After merge (rollout, not part of the branch)
+## Rollout (outside the branch)
 
-1. The migration applies through GitHub Actions on `main`.
-2. Run `cd infra/terraform && terraform apply`, then set `WEEKLY_REPORTS_QUEUE_URL` from `terraform output weekly_reports_queue_url` on Render for both the API and the worker. Leave `REPORTS_MANUAL_TRIGGER` unset.
-3. Deploy the API and the worker.
+1. Before merging, run `cd infra/terraform && terraform apply`, then set `WEEKLY_REPORTS_QUEUE_URL` from `terraform output weekly_reports_queue_url` on Render for both the API and the worker, since the setting is required and the services won't start without it. Leave `REPORTS_MANUAL_TRIGGER` unset.
+2. Merge. The migration applies through GitHub Actions on `main`, and the API and the worker deploy.
+3. Check that both services started.
 4. After the first Friday run:
    - The number of `weekly_reports` rows for that week matches the number of users with an active program.
    - `weekly-reports-dlq` is empty.

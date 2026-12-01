@@ -21,7 +21,7 @@ Results go in Postgres (`weekly_reports`, unique on `user_id, week_start`), not 
 
 ## Consequences
 
-- Production needs `WEEKLY_REPORTS_QUEUE_URL` on both the API and the worker, because they share the config.
+- Production needs `WEEKLY_REPORTS_QUEUE_URL` on both the API and the worker, because they share the config. It is a required setting, so it must be set on both services before the deploy that includes this change, or they won't start.
 - The worker's IAM user can now also send to `weekly-reports`, for the fan-out.
 - A session logged later with a date in an already-reported week isn't added to that report.
 - Queue settings are declared in both `infra/terraform/sqs.tf` and `infra/elasticmq/elasticmq.conf`, and must be kept in step by hand.

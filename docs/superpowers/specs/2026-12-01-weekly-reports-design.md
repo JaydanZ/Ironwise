@@ -257,9 +257,9 @@ Updated in the same change, per `AGENTS.md`:
 
 ## Rollout
 
-1. Merge the migration. GitHub Actions applies it on `main`.
-2. Run `terraform apply` for the queues, IAM changes and schedule. Add `WEEKLY_REPORTS_QUEUE_URL` on Render for the API and the worker. Leave `REPORTS_MANUAL_TRIGGER` unset in production.
-3. Deploy the API and the worker.
+1. Before merging, run `terraform apply` for the queues, IAM changes and schedule. Add `WEEKLY_REPORTS_QUEUE_URL` on Render for the API and the worker, since the setting is required and the services won't start without it. Leave `REPORTS_MANUAL_TRIGGER` unset in production.
+2. Merge. GitHub Actions applies the migration on `main`, and the API and the worker deploy.
+3. Check that both services started.
 4. After the first Friday run:
    - The number of `weekly_reports` rows for that week matches the number of users with an active program.
    - `weekly-reports-dlq` is empty.
