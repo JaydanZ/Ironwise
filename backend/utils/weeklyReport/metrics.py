@@ -4,10 +4,14 @@ from datetime import date, timedelta
 from typing import Any
 
 from ..streak import get_weekday
-from .weeks import report_weeks, week_of
+from .weeks import BASELINE_WEEKS, report_weeks, week_of
 
 DEFAULT_UNIT = "lb"
 OFTEN_SKIPPED_MIN_WEEKS = 3
+LB_PER_KG = 2.20462
+HELD_BAND = 0.025
+RECORD_EPSILON_KG = 0.05
+MAX_TRENDS = 8
 
 
 @dataclass(frozen=True)
@@ -130,6 +134,198 @@ def exercise_completion(sessions: list[Session], plan: dict[int, dict], weeks: l
     return {"skipped": skipped, "short_sets": short_sets, "often_skipped": often}
 
 
+def estimate_one_rep_max(weight: float, reps: int) -> float:
+    return weight if reps == 1 else weight * (1 + reps / 30)
+
+
+def to_kg(weight: float, unit: str) -> float:
+    return weight if unit == "kg" else weight / LB_PER_KG
+
+
+def from_kg(kg: float, unit: str) -> float:
+    return kg if unit == "kg" else kg * LB_PER_KG
+
+
+def _e1rm_kg(logged: LoggedSet) -> float:
+    return to_kg(estimate_one_rep_max(logged.weight, logged.reps), logged.unit)
+
+
+def _set_summary(logged: LoggedSet) -> dict[str, Any]:
+    return {
+        "weight": logged.weight,
+        "unit": logged.unit,
+        "reps": logged.reps,
+        "e1rm": round(estimate_one_rep_max(logged.weight, logged.reps), 1),
+    }
+
+
+@dataclass
+class WeekLog:
+    best: LoggedSet | None = None
+    best_reps: int = 0
+    volume_kg: float = 0.0
+
+
+def weekly_logs(sessions: list[Session], weeks: list[tuple[date, date]]) -> tuple[dict[str, dict[int, WeekLog]], dict[str, str]]:
+    logs: dict[str, dict[int, WeekLog]] = defaultdict(dict)
+    names: dict[str, str] = {}
+    for session in sessions:
+        index = week_of(session.day, weeks)
+        if index is None:
+            continue
+        for logged in session.sets:
+            key = exercise_key(logged.name)
+            names[key] = logged.name
+            log = logs[key].setdefault(index, WeekLog())
+            if logged.is_weighted:
+                log.volume_kg += to_kg(logged.weight, logged.unit) * logged.reps
+                if log.best is None or _e1rm_kg(logged) > _e1rm_kg(log.best):
+                    log.best = logged
+            elif logged.reps:
+                log.best_reps = max(log.best_reps, logged.reps)
+    return logs, names
+
+
+def _most_used(units: Counter) -> str:
+    return min(units, key=lambda unit: (-units[unit], unit)) if units else DEFAULT_UNIT
+
+
+def preferred_units(sessions: list[Session]) -> dict[str, str]:
+    counts: dict[str, Counter] = defaultdict(Counter)
+    for session in sessions:
+        for logged in session.sets:
+            if logged.is_weighted:
+                counts[exercise_key(logged.name)][logged.unit] += 1
+    return {key: _most_used(units) for key, units in counts.items()}
+
+
+def overall_unit(sessions: list[Session]) -> str:
+    return _most_used(Counter(s.unit for session in sessions for s in session.sets if s.is_weighted))
+
+
+def _status(current: float, baseline: float | None) -> str:
+    if baseline is None:
+        return "new"
+    if baseline <= 0:
+        return "improved" if current > 0 else "held"
+    ratio = (current - baseline) / baseline
+    if ratio > HELD_BAND:
+        return "improved"
+    if ratio < -HELD_BAND:
+        return "dropped"
+    return "held"
+
+
+def progress(logs, names, units, this_week: int) -> list[dict[str, Any]]:
+    entries = []
+    for key, by_week in logs.items():
+        current = by_week.get(this_week)
+        if current is None:
+            continue
+        baseline_logs = [log for index, log in by_week.items() if index < this_week]
+
+        if current.best is not None:
+            unit = units[key]
+            best_kg = _e1rm_kg(current.best)
+            baseline_bests = [_e1rm_kg(log.best) for log in baseline_logs if log.best]
+            baseline_kg = max(baseline_bests) if baseline_bests else None
+            entries.append({
+                "exercise": names[key],
+                "measure": "e1rm",
+                "unit": unit,
+                "status": _status(best_kg, baseline_kg),
+                "best": round(from_kg(best_kg, unit), 1),
+                "baseline_best": round(from_kg(baseline_kg, unit), 1) if baseline_kg is not None else None,
+                "change": round(from_kg(best_kg - baseline_kg, unit), 1) if baseline_kg is not None else None,
+                "volume": round(from_kg(current.volume_kg, unit), 1),
+                "baseline_volume": round(from_kg(sum(log.volume_kg for log in baseline_logs) / BASELINE_WEEKS, unit), 1),
+            })
+        elif current.best_reps:
+            baseline_reps = [log.best_reps for log in baseline_logs if log.best_reps]
+            baseline = max(baseline_reps) if baseline_reps else None
+            entries.append({
+                "exercise": names[key],
+                "measure": "reps",
+                "unit": None,
+                "status": _status(current.best_reps, baseline),
+                "best": current.best_reps,
+                "baseline_best": baseline,
+                "change": current.best_reps - baseline if baseline is not None else None,
+                "volume": None,
+                "baseline_volume": None,
+            })
+    return sorted(entries, key=lambda entry: entry["exercise"].lower())
+
+
+def volume(logs, unit: str, this_week: int) -> dict[str, Any]:
+    this_kg = sum(by_week[this_week].volume_kg for by_week in logs.values() if this_week in by_week)
+    baseline_kg = sum(log.volume_kg for by_week in logs.values() for index, log in by_week.items() if index < this_week)
+    return {
+        "unit": unit,
+        "this_week": round(from_kg(this_kg, unit), 1),
+        "baseline_average": round(from_kg(baseline_kg / BASELINE_WEEKS, unit), 1),
+    }
+
+
+def prior_bests_kg(lift_history: list[dict[str, Any]], before: date) -> dict[str, float]:
+    bests: dict[str, float] = {}
+    for entry in lift_history:
+        if date.fromisoformat(entry["date"]) >= before:
+            continue
+        for exercise in entry["exercises"]:
+            key = exercise_key(exercise["name"])
+            for s in exercise["sets"]:
+                kg = to_kg(estimate_one_rep_max(float(s["weight"]), s["reps"]), s["weight_unit"])
+                bests[key] = max(bests.get(key, 0.0), kg)
+    return bests
+
+
+def new_prs(logs, names, units, this_week: int, prior: dict[str, float]) -> list[dict[str, Any]]:
+    records = []
+    for key, by_week in logs.items():
+        current = by_week.get(this_week)
+        if current is None or current.best is None or key not in prior:
+            continue
+        best_kg = _e1rm_kg(current.best)
+        if best_kg > prior[key] + RECORD_EPSILON_KG:
+            unit = units[key]
+            records.append({
+                "exercise": names[key],
+                "set": _set_summary(current.best),
+                "e1rm": round(from_kg(best_kg, unit), 1),
+                "previous": round(from_kg(prior[key], unit), 1),
+                "unit": unit,
+            })
+    return sorted(records, key=lambda record: record["exercise"].lower())
+
+
+def exercise_trends(sessions, logs, names, units, weeks) -> list[dict[str, Any]]:
+    session_counts: Counter = Counter()
+    last_seen: dict[str, date] = {}
+    for session in sessions:
+        for key in {exercise_key(s.name) for s in session.sets if s.is_weighted}:
+            session_counts[key] += 1
+            last_seen[key] = session.day
+
+    ranked = sorted(session_counts, key=lambda key: (-session_counts[key], -last_seen[key].toordinal(), key))[:MAX_TRENDS]
+    return [
+        {
+            "exercise": names[key],
+            "unit": units[key],
+            "points": [
+                {
+                    "date": weeks[index][0].isoformat(),
+                    "value": round(from_kg(_e1rm_kg(log.best), units[key]), 1),
+                    "set": _set_summary(log.best),
+                }
+                for index, log in sorted(logs[key].items())
+                if log.best is not None
+            ],
+        }
+        for key in ranked
+    ]
+
+
 def build_metrics(
     *,
     session_rows: list[dict[str, Any]],
@@ -142,6 +338,8 @@ def build_metrics(
     this_week = len(weeks) - 1
     sessions = [session for session in parse_sessions(session_rows) if week_of(session.day, weeks) is not None]
     plan = plan_by_weekday(structure)
+    logs, names = weekly_logs(sessions, weeks)
+    units = preferred_units(sessions)
 
     return {
         "week_start": weeks[-1][0].isoformat(),
@@ -149,5 +347,9 @@ def build_metrics(
         "has_sessions": any(week_of(session.day, weeks) == this_week for session in sessions),
         "attendance": attendance(sessions, plan, weeks),
         "exercise_completion": exercise_completion(sessions, plan, weeks),
+        "progress": progress(logs, names, units, this_week),
+        "volume": volume(logs, overall_unit(sessions), this_week),
+        "new_prs": new_prs(logs, names, units, this_week, prior_bests_kg(lift_history, week_start)),
         "streak": streak,
+        "exercise_trends": exercise_trends(sessions, logs, names, units, weeks),
     }
