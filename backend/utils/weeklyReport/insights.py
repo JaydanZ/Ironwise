@@ -7,7 +7,7 @@ from typing import Any
 import openai
 from langchain_core.exceptions import OutputParserException
 from langchain_openai import ChatOpenAI
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from ...config import get_settings
 from ...models.reports import WeeklyInsights
@@ -17,6 +17,8 @@ logger = logging.getLogger(__name__)
 OPENAI_MODEL = "gpt-5-nano"
 MAX_ATTEMPTS = 2
 MAX_COMPLETION_TOKENS = 800
+OPENAI_TIMEOUT_SECONDS = 60
+OPENAI_MAX_RETRIES = 1
 PROMPT_LIST_CAP = 8
 
 SYSTEM_PROMPT = """You are a professional trainer with over 20 years of experience in weightlifting, bodybuilding, nutrition and calisthenics, writing a weekly check-in for one of your clients. Write as their coach: direct, specific and encouraging.
@@ -44,6 +46,14 @@ class InsightsResult:
     output_tokens: int
 
 
+class _InsightsWire(BaseModel):
+    headline: str
+    wins: list[str]
+    focus_areas: list[str]
+    rest_note: str
+    next_week_tip: str
+
+
 class InsightsInvalid(Exception):
     def __init__(self, input_tokens: int, output_tokens: int):
         super().__init__("Weekly report insights failed validation")
@@ -59,9 +69,11 @@ def _structured_llm():
         model=OPENAI_MODEL,
         reasoning_effort="minimal",
         max_completion_tokens=MAX_COMPLETION_TOKENS,
+        timeout=OPENAI_TIMEOUT_SECONDS,
+        max_retries=OPENAI_MAX_RETRIES,
     )
-    # Not strict: strict mode rejects some of WeeklyInsights' length limits, so Pydantic checks them and a miss is retried
-    return llm.with_structured_output(WeeklyInsights, method="json_schema", strict=False, include_raw=True)
+    # Strict mode can't carry length limits, so WeeklyInsights checks them after parsing and a miss is retried
+    return llm.with_structured_output(_InsightsWire, method="json_schema", strict=True, include_raw=True)
 
 
 def prompt_summary(metrics: dict[str, Any], program_name: str) -> dict[str, Any]:
@@ -102,9 +114,15 @@ def generate_insights(metrics: dict[str, Any], program_name: str) -> InsightsRes
         usage = getattr(result["raw"], "usage_metadata", None) or {}
         input_tokens += usage.get("input_tokens", 0)
         output_tokens += usage.get("output_tokens", 0)
-        if result["parsed"] is not None and result["parsing_error"] is None:
-            return InsightsResult(result["parsed"], input_tokens, output_tokens)
-        logger.warning("Weekly report insights failed validation (attempt %d): %s", attempt, result["parsing_error"])
+        if result["parsed"] is None or result["parsing_error"] is not None:
+            logger.warning("Weekly report insights failed validation (attempt %d): %s", attempt, result["parsing_error"])
+            continue
+        try:
+            insights = WeeklyInsights.model_validate(result["parsed"].model_dump())
+        except ValidationError as error:
+            logger.warning("Weekly report insights failed validation (attempt %d): %s", attempt, error)
+            continue
+        return InsightsResult(insights, input_tokens, output_tokens)
 
     raise InsightsInvalid(input_tokens, output_tokens)
 

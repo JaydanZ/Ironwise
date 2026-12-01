@@ -39,6 +39,11 @@ def invalid():
     return {"raw": SimpleNamespace(usage_metadata={"input_tokens": 1200, "output_tokens": 300}), "parsed": None, "parsing_error": ValueError("too long")}
 
 
+def too_long_headline():
+    wire = insights._InsightsWire(**{**INSIGHTS.model_dump(), "headline": "x" * 81})
+    return ok(wire)
+
+
 def api_down():
     return openai.APIConnectionError(request=httpx.Request("POST", "https://api.openai.com/v1/chat/completions"))
 
@@ -102,6 +107,27 @@ def test_invalid_output_is_retried_once_then_falls_back(data, llm):
     assert isinstance(report.insights, WeeklyInsights)
     assert (report.input_tokens, report.output_tokens) == (2400, 600)
     assert len(llm.calls) == 2
+
+
+def test_parsed_output_over_a_length_limit_is_retried(data, llm):
+    llm.outcomes = [too_long_headline(), ok()]
+
+    report = builder.build_report("user-1", WEEK_END, allow_fallback=False)
+
+    assert report.source == "ai"
+    assert report.insights == INSIGHTS
+    assert len(llm.calls) == 2
+    assert (report.input_tokens, report.output_tokens) == (2400, 600)
+
+
+def test_wire_schema_is_strict_and_carries_no_length_limits():
+    from openai.lib._parsing._completions import type_to_response_format_param
+
+    param = type_to_response_format_param(insights._InsightsWire)
+
+    assert param["json_schema"]["strict"] is True
+    schema_text = str(param)
+    assert not any(keyword in schema_text for keyword in ("minLength", "maxLength", "minItems", "maxItems"))
 
 
 def test_api_error_raises_unless_fallback_is_allowed(data, llm):
