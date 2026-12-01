@@ -1,10 +1,12 @@
 import logging
 import signal
+import threading
 import time
 
 from .models.programGeneration import ProgramOptions
 from .utils import programJobs, programQueue
 from .utils.programGenerator import generate_program
+from .utils.weeklyReport.jobs import process_next_report
 
 logger = logging.getLogger(__name__)
 
@@ -45,20 +47,29 @@ def process_next() -> None:
     programQueue.ack(job)
 
 
+def run_loop(name: str, step) -> None:
+    while not stop_requested:
+        try:
+            step()
+        except Exception:
+            # A Redis or SQS outage shouldn't kill the worker; the unacked message comes back later
+            logger.exception("%s iteration failed", name)
+            time.sleep(ERROR_BACKOFF_SECONDS)
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     signal.signal(signal.SIGTERM, _request_stop)
     signal.signal(signal.SIGINT, _request_stop)
 
-    logger.info("Program generation worker started")
-    while not stop_requested:
-        try:
-            process_next()
-        except Exception:
-            # A Redis or SQS outage shouldn't kill the worker; the unacked message comes back later
-            logger.exception("Worker iteration failed")
-            time.sleep(ERROR_BACKOFF_SECONDS)
-    logger.info("Program generation worker stopped")
+    # Its own thread, so a fan-out of many users never delays a program someone is waiting on
+    reports = threading.Thread(target=run_loop, args=("Weekly report", process_next_report), daemon=True)
+    reports.start()
+
+    logger.info("Program generation and weekly report worker started")
+    run_loop("Program generation", process_next)
+    reports.join()
+    logger.info("Worker stopped")
 
 
 if __name__ == "__main__":
