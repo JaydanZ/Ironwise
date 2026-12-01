@@ -115,6 +115,7 @@ These are pure functions in `backend/utils/weeklyReport/metrics.py`. One query r
   - `minimal` reasoning matters because nano is a reasoning model and bills hidden reasoning as output tokens.
   - Strict JSON-schema mode means the prompt carries no format instructions.
   - `include_raw` gives `usage_metadata`, which is where the token counts come from.
+- **Persona:** the fixed instructions open by telling the model to write the coaching text as a professional trainer with over 20 years of experience in weightlifting, bodybuilding, nutrition and calisthenics. Its tone stays direct, specific and encouraging, and it addresses the user as their coach.
 - **Prompt input:** fixed coaching instructions first, so OpenAI's automatic prefix caching can apply, then the program name and a compact JSON of the metrics. The JSON leaves out `exercise_trends` points and caps lists at 8 items. Target: roughly 1–1.5k input tokens. The instructions say to use only the numbers given, give no medical advice, and write `rest_note` only when `rest.suggested` is true.
 - **`WeeklyInsights`** (`backend/models/reports.py`):
   - `headline`: 80 characters or fewer
