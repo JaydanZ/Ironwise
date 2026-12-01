@@ -17,7 +17,7 @@ import { NO_SESSIONS_HEADLINE } from '@/components/weeklyReport/reportView'
 export const WeeklyReportCard = () => {
   const titleId = useId()
   const navigate = useNavigate()
-  const { data, isLoading } = useGetLatestReportQuery()
+  const { data, isLoading, isError } = useGetLatestReportQuery()
 
   if (isLoading) {
     return (
@@ -30,6 +30,8 @@ export const WeeklyReportCard = () => {
       </section>
     )
   }
+
+  if (isError) return null
 
   const report = data?.report ?? null
   if (!report) {

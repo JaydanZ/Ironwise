@@ -35,6 +35,18 @@ const respond = (value: WeeklyReport | null) =>
   } as unknown as ReturnType<typeof useGetLatestReportQuery>)
 
 describe('WeeklyReportCard', () => {
+  it('renders nothing when the report fails to load', () => {
+    vi.mocked(useGetLatestReportQuery).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true
+    } as unknown as ReturnType<typeof useGetLatestReportQuery>)
+    render(<WeeklyReportCard />)
+
+    expect(screen.queryByText(/first weekly report/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open report' })).toBeNull()
+  })
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
   })
