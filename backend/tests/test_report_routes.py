@@ -23,7 +23,7 @@ def auth_header(user_id):
 
 def built_report(user_id, week_end):
     return WeeklyReport(user_id=user_id, program_id="prog-1", week_start=date(2026, 11, 20), week_end=week_end,
-                        source="ai", metrics={"has_sessions": True}, model="gpt-5-nano", input_tokens=1200, output_tokens=300)
+                        source="ai", metrics={"has_sessions": True}, model="gpt-5.4-nano", input_tokens=1200, output_tokens=300)
 
 
 @pytest.fixture

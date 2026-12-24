@@ -92,7 +92,7 @@ def test_logged_week_gets_ai_insights_and_records_tokens(data, llm):
 
     assert report.source == "ai"
     assert report.insights == INSIGHTS
-    assert (report.model, report.input_tokens, report.output_tokens) == ("gpt-5-nano", 1200, 300)
+    assert (report.model, report.input_tokens, report.output_tokens) == ("gpt-5.4-nano", 1200, 300)
     assert report.program_id == "prog-1"
     assert len(llm.calls) == 1
     assert "over 20 years of experience" in llm.calls[0][0][1]

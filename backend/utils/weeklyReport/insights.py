@@ -14,7 +14,7 @@ from ...models.reports import WeeklyInsights
 
 logger = logging.getLogger(__name__)
 
-OPENAI_MODEL = "gpt-5-nano"
+OPENAI_MODEL = "gpt-5.4-nano"
 MAX_ATTEMPTS = 2
 MAX_COMPLETION_TOKENS = 800
 OPENAI_TIMEOUT_SECONDS = 60
@@ -67,7 +67,7 @@ def _structured_llm():
     llm = ChatOpenAI(
         api_key=get_settings().OPENAI_API_KEY,
         model=OPENAI_MODEL,
-        reasoning_effort="minimal",
+        reasoning_effort="none",
         max_completion_tokens=MAX_COMPLETION_TOKENS,
         timeout=OPENAI_TIMEOUT_SECONDS,
         max_retries=OPENAI_MAX_RETRIES,

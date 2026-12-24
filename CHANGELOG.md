@@ -19,7 +19,7 @@ Features added to, changed in, or removed from Ironwise, newest first.
   - Home shows the report card above the week strip for users with an active program.
   - The worker now also needs the new queue setting and IAM permissions, or it won't start.
   - The Your Progress chart on Home is unchanged.
-  - Each AI report costs one `gpt-5-nano` call. A week with nothing logged makes no call.
+  - Each AI report costs one `gpt-5.4-nano` call. A week with nothing logged makes no call.
 
 ## 2026-11-16
 
