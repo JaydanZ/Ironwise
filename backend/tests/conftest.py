@@ -18,6 +18,8 @@ TEST_ENV = {
     # Empty, not absent: backend/.env would otherwise point tests at a running ElasticMQ
     "SQS_ENDPOINT_URL": "",
     "PROGRAM_QUEUE_URL": "https://sqs.us-east-1.amazonaws.com/123456789012/program-generation",
+    "WEEKLY_REPORTS_QUEUE_URL": "https://sqs.us-east-1.amazonaws.com/123456789012/weekly-reports",
+    "REPORTS_MANUAL_TRIGGER": "true",
     "AWS_ACCESS_KEY_ID": "testing",
     "AWS_SECRET_ACCESS_KEY": "testing",
 }

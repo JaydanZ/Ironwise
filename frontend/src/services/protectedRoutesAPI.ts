@@ -22,6 +22,7 @@ import {
   WorkoutHistoryResponse,
   WorkoutSubmission
 } from '@/types/workoutSession'
+import { LatestReportResponse } from '@/types/weeklyReport'
 import { API_BASE_URL } from './apiConfig'
 
 const baseQuery = fetchBaseQuery({
@@ -62,7 +63,8 @@ export const protectedApiSlice = createApi({
     'Programs',
     'Program',
     'PreviousPerformance',
-    'WorkoutHistory'
+    'WorkoutHistory',
+    'WeeklyReport'
   ],
   endpoints: (builder) => ({
     getProfileData: builder.query<Profile, void>({
@@ -115,6 +117,10 @@ export const protectedApiSlice = createApi({
       query: () => '/workouts/lift-history',
       providesTags: ['WorkoutHistory']
     }),
+    getLatestReport: builder.query<LatestReportResponse, void>({
+      query: () => '/reports/latest',
+      providesTags: ['WeeklyReport']
+    }),
     submitWorkout: builder.mutation<SubmitWorkoutResponse, WorkoutSubmission>({
       query: (body) => ({ url: '/workouts', method: 'POST', body }),
       invalidatesTags: ['Profile', 'PreviousPerformance', 'WorkoutHistory']
@@ -136,6 +142,7 @@ export const {
   useGetPreviousPerformanceQuery,
   useGetWorkoutHistoryQuery,
   useGetLiftHistoryQuery,
+  useGetLatestReportQuery,
   useSubmitWorkoutMutation,
   useChangePasswordMutation
 } = protectedApiSlice

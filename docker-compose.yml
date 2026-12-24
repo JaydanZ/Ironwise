@@ -8,6 +8,8 @@ x-backend-environment: &backend-environment
   - OPENAI_API_KEY=${OPENAI_API_KEY}
   - AWS_REGION=us-east-1
   - PROGRAM_QUEUE_URL=http://elasticmq:9324/000000000000/program-generation
+  - WEEKLY_REPORTS_QUEUE_URL=http://elasticmq:9324/000000000000/weekly-reports
+  - REPORTS_MANUAL_TRIGGER=true
   - SQS_ENDPOINT_URL=http://elasticmq:9324
   # ElasticMQ accepts any credentials, but boto3 refuses to sign requests without some
   - AWS_ACCESS_KEY_ID=local

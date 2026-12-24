@@ -4,6 +4,7 @@ import { useGetProfileDataQuery } from '@/services/protectedRoutesAPI'
 import { WorkoutStreakTracker } from '@/components/profile/WorkoutStreakTracker'
 import { NextWorkout } from '@/components/profile/NextWorkout'
 import { WeekStrip } from '@/components/home/WeekStrip'
+import { WeeklyReportCard } from '@/components/home/WeeklyReportCard'
 import { ProgressPanel } from '@/components/home/ProgressPanel'
 import { Button } from '@/components/ui/button'
 import { panelClass, skeletonClass } from '@/components/profile/profileStyles'
@@ -71,6 +72,7 @@ function RouteComponent() {
         </section>
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:gap-6">
+          {!isLoading && activeProgram && <WeeklyReportCard />}
           <WeekStrip
             programId={activeProgram?.id}
             structure={activeProgram?.program_structure}

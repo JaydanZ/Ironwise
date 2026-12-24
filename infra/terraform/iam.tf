@@ -22,7 +22,13 @@ data "aws_iam_policy_document" "worker_consume" {
       "sqs:DeleteMessage",
       "sqs:ChangeMessageVisibility",
     ]
-    resources = [aws_sqs_queue.program_generation.arn]
+    resources = [aws_sqs_queue.program_generation.arn, aws_sqs_queue.weekly_reports.arn]
+  }
+
+  # The fan-out queues one message per user back onto the same queue
+  statement {
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.weekly_reports.arn]
   }
 }
 
