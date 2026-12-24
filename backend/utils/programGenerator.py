@@ -21,7 +21,7 @@ envVars = get_settings()
 openai_api_key = envVars.OPENAI_API_KEY
 
 ## Chat model definition
-OPENAI_MODEL = "gpt-5-nano"
+OPENAI_MODEL = "gpt-5.4-nano"
 
 ## One retry when the model's output breaks the program rules
 MAX_GENERATION_ATTEMPTS = 2

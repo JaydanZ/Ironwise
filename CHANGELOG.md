@@ -2,6 +2,14 @@
 
 Features added to, changed in, or removed from Ironwise, newest first.
 
+## 2026-12-24
+
+**Changed**: AI program generation runs on `gpt-5.4-nano`
+
+- **What**: Generating a program with AI works again. OpenAI retired `gpt-5-nano`, so every generation was failing; programs now come from `gpt-5.4-nano`, the same price tier.
+- **What changed**: `OPENAI_MODEL` in `backend/utils/programGenerator.py`. No routes, schema or settings change.
+- **What it affects**: The program generator on the landing page and for logged-in users, through the worker. Program wording may differ slightly from before. Saved programs are unchanged.
+
 ## 2026-12-01
 
 **Added**: Weekly reports
